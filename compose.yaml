@@ -1,0 +1,17 @@
+name: gta-live
+
+services:
+  app:
+    image: gta-live:local
+    build: .
+    environment:
+      PORT: "8080"
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    volumes:
+      - gtfs-cache:/app/data/gtfs
+    restart: unless-stopped
+    stop_grace_period: 15s
+
+volumes:
+  gtfs-cache:

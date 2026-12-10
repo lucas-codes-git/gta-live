@@ -1,0 +1,20 @@
+{
+  "name": "gta-live-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test src/*.test.js",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "maplibre-gl": "6.21.0",
+    "svelte": "5.60.2"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "vite": "8.4.2"
+  }
+}

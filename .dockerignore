@@ -1,0 +1,21 @@
+# Only send application build inputs, never local data or credentials.
+**
+!go.mod
+!go.sum
+!cmd/
+!cmd/**
+!internal/
+!internal/**
+!web/
+!web/embed.go
+!web/package.json
+!web/package-lock.json
+!web/index.html
+!web/vite.config.js
+!web/src/
+!web/src/**
+**/.env
+**/.env.*
+**/*.env
+**/*.pem
+**/*.key

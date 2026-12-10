@@ -1,0 +1,29 @@
+header {
+  gtfs_realtime_version: "2.0"
+  incrementality: FULL_DATASET
+  timestamp: 1796843836
+}
+entity {
+  id: "1"
+  vehicle {
+    trip {
+      trip_id: "32612020"
+      schedule_relationship: SCHEDULED
+      route_id: "52"
+    }
+    position {
+      latitude: 43.699043
+      longitude: -79.63651
+      bearing: 135.0
+      speed: 0.0
+    }
+    current_stop_sequence: 13
+    current_status: IN_TRANSIT_TO
+    timestamp: 1796843812
+    stop_id: "2206"
+    vehicle {
+      id: "3640"
+    }
+    occupancy_status: FEW_SEATS_AVAILABLE
+  }
+}
