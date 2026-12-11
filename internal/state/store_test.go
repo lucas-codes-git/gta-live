@@ -69,6 +69,7 @@ func TestReplaceSourceIsolation(t *testing.T) {
 	if err := store.ReplaceSource("adsb", aircraft); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := store.ReplaceSource("ttc", ttc); err != nil {
 		t.Fatal(err)
 	}
@@ -84,5 +85,30 @@ func TestReplaceSourceIsolation(t *testing.T) {
 	}
 	if got := store.Snapshot(); len(got) != 1 || got[0].ID != "adsb:plane" {
 		t.Fatalf("clearing TTC removed aircraft: %+v", got)
+	}
+}
+
+func TestSubscriptionsCoalesceAndUnsubscribe(t *testing.T) {
+	var store Store
+	updates, unsubscribe := store.Subscribe()
+	for range 10 {
+		store.Replace([]model.Vehicle{{ID: "adsb:plane"}})
+	}
+	select {
+	case <-updates:
+	default:
+		t.Fatal("missing update notification")
+	}
+	select {
+	case <-updates:
+		t.Fatal("notifications were not coalesced")
+	default:
+	}
+	unsubscribe()
+	store.Replace(nil)
+	select {
+	case <-updates:
+		t.Fatal("received an update after unsubscribing")
+	default:
 	}
 }

@@ -1,6 +1,6 @@
 # Data sources
 
-Official references and connected endpoints, verified on 2026-12-09. Poll intervals below are application settings, not guarantees about provider publication cadence or quotas. Provider rate limits remain unverified; failures use automatic backoff. HTTP 429 waits at least one minute, and longer `Retry-After` instructions from live feeds are honoured.
+Official references and connected endpoints, verified on 2026-12-09. The 7-second vehicle polling intervals below are a trial, not guarantees about provider publication cadence or quotas. Provider rate limits remain unverified; failures use automatic backoff. HTTP 429 waits at least one minute, and longer `Retry-After` instructions from live feeds are honoured.
 
 ## Aircraft: adsb.lol
 
@@ -8,7 +8,7 @@ Official references and connected endpoints, verified on 2026-12-09. Poll interv
 - Live JSON: `https://api.adsb.lol/v2/point/43.6777/-79.6248/60`
 - Authentication: none.
 - Coverage: 60 nautical miles around Pearson Airport.
-- Normal polling: 20 seconds after completion.
+- Normal polling: 7 seconds after completion.
 - [Offline fixture](../internal/feed/adsb/testdata/adsb_sample.json)
 
 The response contains an `ac` array. The implementation uses `hex`, `flight`, `lat`, `lon`, `gs`, `track`, `alt_baro`, `alt_geom`, and `seen_pos`, plus the top-level `now` timestamp.
@@ -24,7 +24,7 @@ Speed is supplied in knots and converted to km/h. Observation time is `now` (Uni
 - [Matching surface schedule catalogue](https://open.toronto.ca/dataset/surface-routes-and-schedules-for-bustime/)
 - [Static GTFS ZIP](https://ckan0.cf.opendata.inter.prod-toronto.ca/dataset/bd4809dd-e289-4de8-bbde-c5c00dafbf4f/resource/28514055-d011-4ed7-8bb0-97961dfe2b66/download/surfacegtfs.zip)
 - Authentication: none.
-- Normal polling: 20 seconds after completion.
+- Normal polling: 7 seconds after completion.
 - Schedule cache: `data/gtfs/ttc/surfacegtfs.zip`.
 - [Offline fixture](../internal/feed/gtfsrt/testdata/ttc_vehicle_sample.txt): a feed header and vehicle entity excerpt.
 
@@ -32,19 +32,37 @@ The live feed is GTFS-Realtime protobuf, not JSON. Pair it with the BusTime surf
 
 The connected feed does not provide subway positions. Trip information and speed can be absent; missing values are not guessed.
 
+Vehicle speed, observation timestamps, and explicit `current_status` values were verified in the live feed on 2026-12-11. Stop status is interpreted using the [GTFS Realtime specification](https://gtfs.org/documentation/realtime/reference/#enum-vehiclestopstatus) and ignored without `current_stop_sequence`; an absent status is not replaced with the protobuf default. TTC previews/details display last-reported movement and stop relation, not confirmed current motion or a traffic-light/stop reason. Observation age is shown separately from browser refresh time; reports older than two minutes are marked as awaiting a newer observation. Faster polling cannot remove upstream observation delays.
+
 ## MiWay
 
 - [City of Mississauga developer download](https://www.mississauga.ca/miway-transit/developer-download/)
 - Vehicle positions: `https://www.miapp.ca/GTFS_RT/Vehicle/VehiclePositions.pb`
 - Static GTFS ZIP: `https://www.miapp.ca/GTFS/google_transit.zip`
 - Authentication: none.
-- Normal polling: 20 seconds after completion.
+- Normal polling: 7 seconds after completion.
 - Schedule cache: `data/gtfs/miway/google_transit.zip`.
 - [Offline fixture](../internal/feed/gtfsrt/testdata/miway_vehicle_sample.txt): a vehicle entity excerpt.
 
 The vehicle feed is GTFS-Realtime protobuf. Internal vehicle ID, public fleet label, and entity ID can differ: use the vehicle ID for stable identity and display the public label when supplied. Speed is optional.
 
 The City's developer page also links trip updates, alerts, and terms of use. This application consumes only vehicle positions and the static route/trip schedule.
+
+## Bike Share Toronto
+
+- [Bike Share Toronto](https://bikesharetoronto.com/)
+- [GBFS discovery](https://toronto.publicbikesystem.net/customer/gbfs/v3.0/gbfs.json), [station information](https://toronto.publicbikesystem.net/customer/gbfs/v3.0/station_information), and [station status](https://toronto.publicbikesystem.net/customer/gbfs/v3.0/station_status).
+- Authentication: none. Normal polling: one request to each station endpoint per minute.
+
+The feeds were verified on 2026-12-11. The map shows stations, not moving bicycles. Names and coordinates come from station information; bike/dock counts, operating status and reporting time come from the matching station status. Unmatched or invalid entries are skipped with a warning. Verify Bike Share Toronto's terms before redistribution.
+
+## Current weather
+
+- [Environment and Climate Change Canada city weather](https://eccc-msc.github.io/open-data/msc-data/citypage-weather/readme_citypageweather_en/) (experimental GeoMet API).
+- [Toronto](https://api.weather.gc.ca/collections/citypageweather-realtime/items/on-143?f=json) and [Toronto Island](https://api.weather.gc.ca/collections/citypageweather-realtime/items/on-128?f=json) current observations.
+- Authentication: none. Normal polling: one request per location every ten minutes.
+
+Verified 2026-12-11. The observation's reported station and time are displayed; city names do not guarantee that the observation station is located in that city. Conditions are observations, not live radar. Data: Environment and Climate Change Canada, under its [Data Services End-use Licence](https://eccc-msc.github.io/open-data/licence/readme_en/).
 
 ## Shared transit handling
 

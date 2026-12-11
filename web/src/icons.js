@@ -1,5 +1,6 @@
 import airplaneImage from "./images/airplane.svg?url&no-inline";
 import busImage from "./images/bus.svg?url&no-inline";
+import bicycleImage from "./images/bicycle.svg?url&no-inline";
 import subwayImage from "./images/subway.svg?url&no-inline";
 import trainImage from "./images/train.svg?url&no-inline";
 import searchImage from "./images/search.svg?url&no-inline";
@@ -15,6 +16,7 @@ import zoomOutImage from "./images/minus-circle.svg?url&no-inline";
 export const imageIcons = {
   plane: airplaneImage,
   bus: busImage,
+  bike: bicycleImage,
   subway: subwayImage,
   train: trainImage,
   search: searchImage,

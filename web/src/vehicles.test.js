@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validVehicle, isStale, observationAge, kindLabel, matchesTtcKind, nextCheckLabel, sourceName, vehicleIcon, altitudeLabel } from "./vehicles.js";
+import { validVehicle, isStale, observationAge, kindLabel, matchesTtcKind, nextCheckLabel, sourceName, vehicleIcon, altitudeLabel, ttcReport } from "./vehicles.js";
 import { vehicleFeatures } from "./map-features.js";
 
 const vehicle = { id: "ttc:3640", source: "ttc", kind: "bus", label: "52 Lawrence West", lat: 43.68, lon: -79.62, speedKmh: 0, trackDeg: 0 };
@@ -68,6 +68,33 @@ test("only known observation timestamps fade after 120 seconds", () => {
   assert.equal(isStale(vehicle, start + 999999), false);
   assert.equal(observationAge(vehicle, start), null);
   assert.equal(observationAge(observed, start + 35000), 35);
+});
+
+test("TTC reports distinguish reported movement and stops from uncertain current movement", () => {
+  const observed = { ...vehicle, observedAt: "2026-12-09T18:00:00Z", stopStatus: "stopped_at" };
+  const start = Date.parse(observed.observedAt);
+  assert.deepEqual(ttcReport(observed, start + 71000), {
+    movement: "Last reported stationary",
+    stop: "Last reported at a transit stop",
+    observation: "Observed 71s ago",
+    notice: "Reported state, not a live stop confirmation.",
+  });
+  assert.equal(ttcReport(observed, start + 120000).notice, "Reported state, not a live stop confirmation.");
+  assert.equal(ttcReport(observed, start + 121000).notice, "Awaiting a newer observation; current movement unknown.");
+  assert.equal(ttcReport({ ...observed, speedKmh: 0.1, stopStatus: "in_transit_to" }, start).movement, "Last reported moving");
+  assert.equal(ttcReport({ ...observed, speedKmh: null }, start).movement, "Movement not reported");
+  assert.equal(ttcReport({ ...observed, stopStatus: "incoming_at" }, start).stop, "Last reported approaching a transit stop");
+  assert.equal(ttcReport({ ...observed, stopStatus: "in_transit_to" }, start).stop, "Last reported en route to next stop");
+  assert.equal(ttcReport(vehicle, start).stop, null);
+  assert.equal(ttcReport(vehicle, start).notice, "Observation time uncertain; current movement unknown.");
+  assert.equal(ttcReport(observed, start - 1000).notice, "Observation time uncertain; current movement unknown.");
+  assert.equal(validVehicle(observed), true);
+  for (const stopStatus of ["incoming_at", "in_transit_to"]) {
+    assert.equal(validVehicle({ ...observed, stopStatus }), true);
+  }
+  for (const stopStatus of ["stopped", 1, {}]) {
+    assert.equal(validVehicle({ ...observed, stopStatus }), false);
+  }
 });
 
 test("TTC type filters are disjoint and keep unmatched modes unclassified", () => {

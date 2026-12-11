@@ -5,8 +5,8 @@
   let { enabledSources, enabledTtcKinds, mapReady, inViewCount, onToggleLayer, onToggleTtcKind } = $props();
 </script>
 
-<section class="layers" aria-label="Map layers">
-  <div class="section-caption"><h2>Layers</h2><span>{enabledSources.length} enabled</span></div>
+<section class="layers" aria-label="Transit types">
+  <div class="section-caption"><h2>Transit types</h2><span>{enabledSources.length} enabled</span></div>
   {#each layers as layer (layer.source)}
     <label class="layer-row" class:disconnected={!layer.connected} style:--layer-color={layer.color}>
       <span class="layer-icon"><Icon name={layer.icon} size={16} /></span>

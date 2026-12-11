@@ -1,7 +1,7 @@
 <script>
   import { nextCheckLabel, sourceName } from "../vehicles.js";
 
-  let { requestError, loading, lastReceived, responseAge, nextBrowserRefresh, now, sourceStatuses } = $props();
+  let { requestError, loading, responseAge, now, sourceStatuses, liveConnected } = $props();
 
   function lastFetchLabel(status) {
     if (!status.lastSuccess) return status.error ? "No successful update" : "Waiting for data";
@@ -11,7 +11,7 @@
 
 <div class="feed-status" class:has-error={requestError}>
   <span>{requestError ? "Browser refresh failed" : loading ? "Waiting for the first update" : `Browser refreshed ${responseAge}s ago`}</span>
-  <span class="refresh-countdown" title="The browser checks Go for the latest fetched positions.">Map: {nextCheckLabel(nextBrowserRefresh, now)}</span>
+  <span class="refresh-countdown" title={liveConnected ? "New positions trigger a map check immediately." : "Live connection reconnecting; periodic map checks continue."}>{liveConnected ? "Live updates" : "Reconnecting"}</span>
 </div>
 <div class="source-status-list" aria-label="Vehicle source status">
   {#each sourceStatuses as status (status.source)}

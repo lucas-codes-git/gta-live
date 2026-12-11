@@ -5,11 +5,17 @@
   import VehicleMap from "./components/VehicleMap.svelte";
   import VehicleSidebar from "./components/VehicleSidebar.svelte";
   import VehicleDetails from "./components/VehicleDetails.svelte";
+  import AirportWeather from "./components/AirportWeather.svelte";
   import { ttcTypes } from "./layers.js";
   import { isInViewport } from "./viewport.js";
   import { validVehicle, matchesTtcKind } from "./vehicles.js";
 
   let vehicles = $state([]);
+  let stations = $state([]);
+  let bikesEnabled = $state(false);
+  let weather = $state([]);
+  let weatherStatus = $state(null);
+  let weatherError = $state("");
   let sourceStatuses = $state([]);
   let query = $state("");
   let selectedId = $state(null);
@@ -19,12 +25,13 @@
   let requestError = $state("");
   let mapReady = $state(false);
   let lastReceived = $state(null);
-  let nextBrowserRefresh = $state(null);
+  let liveConnected = $state(false);
   let now = $state(Date.now());
   let viewport = $state(null);
   let enabledSources = $state(["adsb", "ttc", "miway"]);
   let enabledTtcKinds = $state(["bus", "streetcar", "transit"]);
   let sidebarCollapsed = $state(false);
+  let detailsMinimized = $state(false);
   let mapView;
   let sidebar;
 
@@ -44,6 +51,7 @@
 
   function selectVehicle(id) {
     if (followedId && followedId !== id) setFollowedVehicle(null);
+    detailsMinimized = false;
     selectedId = id;
     mapView?.focusVehicle(vehicles.find((vehicle) => vehicle.id === id));
   }
@@ -66,8 +74,20 @@
 
   function clearSelection() {
     selectedId = null;
+    detailsMinimized = false;
     if (followedId) setFollowedVehicle(null);
     mapView?.clearPreview();
+  }
+
+  function selectStation(station) {
+    clearSelection();
+    mapView?.focusStation(station);
+  }
+
+  function updateWeather(data, status, error) {
+    if (data !== null) weather = data;
+    if (status !== null) weatherStatus = status;
+    weatherError = error;
   }
 
   function toggleLayer(source, enabled) {
@@ -117,6 +137,10 @@
     let destroyed = false;
     let nextRefresh;
     let activeRequest;
+    let pendingRefresh = false;
+    let socket;
+    let reconnectTimer;
+    let reconnectDelay = 1000;
 
     try {
       followedId = localStorage.getItem(FOLLOW_STORAGE_KEY);
@@ -126,7 +150,12 @@
     }
 
     async function refresh() {
-      nextBrowserRefresh = null;
+      if (destroyed) return;
+      if (activeRequest) {
+        pendingRefresh = true;
+        return;
+      }
+      clearTimeout(nextRefresh);
       const controller = new AbortController();
       activeRequest = controller;
       const timeout = setTimeout(() => controller.abort(), 10000);
@@ -164,21 +193,55 @@
         console.error("Vehicle refresh failed", error);
       } finally {
         clearTimeout(timeout);
+        activeRequest = null;
         if (!destroyed) {
           loading = false;
           now = Date.now();
-          nextBrowserRefresh = now + 5000;
-          nextRefresh = setTimeout(refresh, 5000);
+          const delay = pendingRefresh ? 0 : 5000;
+          pendingRefresh = false;
+          nextRefresh = setTimeout(refresh, delay);
         }
       }
     }
 
+    function scheduleReconnect() {
+      liveConnected = false;
+      if (destroyed) return;
+      reconnectTimer = setTimeout(connectLive, reconnectDelay);
+      reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+    }
+
+    function connectLive() {
+      if (destroyed) return;
+      const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+      try {
+        socket = new WebSocket(`${protocol}//${location.host}/api/live`);
+      } catch (error) {
+        console.error("Live connection could not start; polling remains active.", error);
+        scheduleReconnect();
+        return;
+      }
+      socket.onopen = () => {
+        liveConnected = true;
+        reconnectDelay = 1000;
+      };
+      socket.onmessage = (event) => {
+        if (event.data === "update") refresh();
+        else console.error("Unexpected live update message", event.data);
+      };
+      socket.onerror = () => console.error("Live connection failed; polling remains active.");
+      socket.onclose = scheduleReconnect;
+    }
+
     refresh();
+    connectLive();
     const clock = setInterval(() => (now = Date.now()), 1000);
     return () => {
       destroyed = true;
       activeRequest?.abort();
       clearTimeout(nextRefresh);
+      clearTimeout(reconnectTimer);
+      socket?.close();
       clearInterval(clock);
     };
   });
@@ -201,21 +264,25 @@
       <span class="brand-symbol" aria-hidden="true">{@html brandMark}</span>
       <h1>GTA <span class="brand-light">Live</span></h1>
     </a>
+    <AirportWeather {weather} status={weatherStatus} error={weatherError} />
   </header>
   <main>
-    <VehicleMap bind:this={mapView} vehicles={visibleVehicles} {selectedId} {now} {sidebarCollapsed} onSelect={selectVehicle} bind:mapReady bind:viewport />
+    <VehicleMap bind:this={mapView} vehicles={visibleVehicles} {selectedId} {stations} {bikesEnabled} {now} {sidebarCollapsed} onSelect={selectVehicle} onStationSelect={selectStation} onAirportSelect={() => { if (followedId) setFollowedVehicle(null); }} bind:mapReady bind:viewport />
     <button class="sidebar-toggle" aria-label={sidebarCollapsed ? "Show layers and aircraft list" : "Hide layers and aircraft list"} aria-expanded={!sidebarCollapsed} aria-controls="aircraft-sidebar" onclick={() => (sidebarCollapsed = !sidebarCollapsed)}>
       <span class:flipped={sidebarCollapsed}><Icon name="chevron" size={17} /></span>
     </button>
     <VehicleSidebar
       bind:this={sidebar} bind:query collapsed={sidebarCollapsed} {searching} {listedVehicles} {selectedId} {mapReady}
-      {enabledSources} {enabledTtcKinds} {loading} {requestError} {sourceStatuses} {now} {lastReceived} {responseAge} {nextBrowserRefresh}
+      {enabledSources} {enabledTtcKinds} {loading} {requestError} {sourceStatuses} {now} {lastReceived} {responseAge} {liveConnected}
+      {viewport} {bikesEnabled} onToggleBikes={(enabled) => (bikesEnabled = enabled)} onStations={(data) => (stations = data)} onStationSelect={selectStation}
+      onWeather={updateWeather}
       vehicleCount={vehicles.length} visibleCount={visibleVehicles.length} {inViewCount}
       onToggleLayer={toggleLayer} onToggleTtcKind={toggleTtcKind} onSelect={selectVehicle} onFit={() => mapView?.fitVehicles()}
     />
     {#if selected}
       <VehicleDetails
         vehicle={selected} {mapReady} {viewport} {now} {responseAge} {followError}
+        minimized={detailsMinimized} onToggleMinimize={() => (detailsMinimized = !detailsMinimized)}
         isFollowing={followedId === selected.id} onToggleFollow={toggleFollow}
         onClose={clearSelection} onRecenter={selectVehicle}
       />

@@ -85,6 +85,18 @@ func Normalize(feed *gtfs.FeedMessage, schedule *Schedule, source, name string) 
 		} else if raw.Timestamp != nil {
 			stats.InvalidFields++
 		}
+		if raw.CurrentStatus != nil && raw.CurrentStopSequence != nil {
+			switch raw.GetCurrentStatus() {
+			case gtfs.VehiclePosition_INCOMING_AT:
+				vehicle.StopStatus = "incoming_at"
+			case gtfs.VehiclePosition_STOPPED_AT:
+				vehicle.StopStatus = "stopped_at"
+			case gtfs.VehiclePosition_IN_TRANSIT_TO:
+				vehicle.StopStatus = "in_transit_to"
+			default:
+				stats.InvalidFields++
+			}
+		}
 		if index, exists := indices[vehicle.ID]; exists {
 			previous := vehicles[index].ObservedAt
 			if vehicle.ObservedAt != nil && (previous == nil || vehicle.ObservedAt.After(*previous)) {

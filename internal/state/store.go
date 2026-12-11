@@ -11,9 +11,10 @@ import (
 
 // Store holds the latest vehicles. Pointer fields in vehicles must remain immutable.
 type Store struct {
-	mu       sync.RWMutex
-	vehicles []model.Vehicle
-	statuses map[string]model.SourceStatus
+	mu          sync.RWMutex
+	vehicles    []model.Vehicle
+	statuses    map[string]model.SourceStatus
+	subscribers map[chan struct{}]struct{}
 }
 
 // ReplaceSource replaces only this source's vehicles, preserving the other feeds.
@@ -36,7 +37,33 @@ func (s *Store) ReplaceSource(source string, vehicles []model.Vehicle) error {
 		}
 	}
 	s.vehicles = append(next, vehicles...)
+	s.notify()
 	return nil
+}
+
+// Subscribe reports vehicle changes without blocking feed updates.
+func (s *Store) Subscribe() (<-chan struct{}, func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.subscribers == nil {
+		s.subscribers = make(map[chan struct{}]struct{})
+	}
+	updates := make(chan struct{}, 1)
+	s.subscribers[updates] = struct{}{}
+	return updates, func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		delete(s.subscribers, updates)
+	}
+}
+
+func (s *Store) notify() {
+	for updates := range s.subscribers {
+		select {
+		case updates <- struct{}{}:
+		default:
+		}
+	}
 }
 
 func (s *Store) SetSourceStatus(status model.SourceStatus) {
@@ -65,6 +92,7 @@ func (s *Store) Replace(vehicles []model.Vehicle) {
 	defer s.mu.Unlock()
 
 	s.vehicles = slices.Clone(vehicles)
+	s.notify()
 }
 
 // Snapshot returns a copy of the current vehicle slice.

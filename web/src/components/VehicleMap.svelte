@@ -6,9 +6,11 @@
   import { icons, imageIcons } from "../icons.js";
   import { vehicleColor } from "../layers.js";
   import { vehicleFeatures } from "../map-features.js";
-  import { kindLabel, vehicleIcon, sourceName, isStale, altitudeLabel, speedLabel, observationLabel } from "../vehicles.js";
+  import { animatedVehicles, motionDuration, positionAt, updateTransitions } from "../motion.js";
+  import { displayedTrailFeatures, trailFeatures, updateTrails } from "../trails.js";
+  import { kindLabel, vehicleIcon, sourceName, isStale, altitudeLabel, speedLabel, observationLabel, ttcReport } from "../vehicles.js";
 
-  let { vehicles, selectedId, followedId, now, sidebarCollapsed, onSelect, mapReady = $bindable(false), viewport = $bindable(null) } = $props();
+  let { vehicles, selectedId, stations, bikesEnabled, now, sidebarCollapsed, onSelect, onStationSelect, onAirportSelect, mapReady = $bindable(false), viewport = $bindable(null) } = $props();
   let mapContainer;
   let map;
   let popup;
@@ -17,7 +19,12 @@
   let basemapLoaded = $state(false);
   let mapBearing = $state(0);
   let graphicsReady = $state(false);
-  let reducedMotion = false;
+  let trailReady = $state(false);
+  let reducedMotion = $state(false);
+  let transitions = new Map();
+  let trails = new Map();
+  let animationFrame;
+  let lastFrame = 0;
   const sourceId = "gta-vehicles";
   const planeLayerId = "gta-aircraft";
   const planeWithoutTrackLayerId = "gta-aircraft-no-track";
@@ -25,12 +32,24 @@
   const selectedLayerId = "gta-selected-vehicle";
   let lastStaleIds = new Set();
   let hoveredId = null;
+  let hoveredStationId = null;
+  let previewedVehicleId = null;
   let disposed = false;
   let graphicsInitialized = false;
   let mapLoaded = false;
 
   function staleIds(items, clock) {
     return new Set(items.filter((vehicle) => isStale(vehicle, clock)).map((vehicle) => vehicle.id));
+  }
+
+  export function focusStation(station) {
+    moveToVehicle(station, 16);
+    previewStation(station);
+  }
+
+  function focusAirport(center) {
+    onAirportSelect();
+    map.easeTo({ center, zoom: 11, duration: reducedMotion ? 0 : 700 });
   }
 
   function setGraphicsData(items, selected, clock) {
@@ -106,30 +125,6 @@
         filter: ["all", ["==", ["get", "plane"], true], ["==", ["get", "hasTrack"], false]],
         layout: { ...layout, "icon-size": 0.75, "icon-rotation-alignment": "viewport" }, paint,
       });
-      function featureAt(point) {
-        return map.queryRenderedFeatures(point, { layers: [planeWithoutTrackLayerId, planeLayerId, transitLayerId] })[0]?.properties?.id;
-      }
-      map.on("mousemove", (event) => {
-        const id = featureAt(event.point);
-        if (id === hoveredId) return;
-        hoveredId = id ?? null;
-        if (id) {
-          map.getCanvas().style.cursor = "pointer";
-          previewVehicle(id);
-        } else {
-          map.getCanvas().style.cursor = "";
-          clearPreview();
-        }
-      });
-      map.on("mouseout", () => {
-        hoveredId = null;
-        map.getCanvas().style.cursor = "";
-        clearPreview();
-      });
-      map.on("click", (event) => {
-        const id = featureAt(event.point);
-        if (id) onSelect(id);
-      });
       graphicsInitialized = true;
       if (mapLoaded) graphicsReady = true;
     } catch (error) {
@@ -144,7 +139,9 @@
   }
 
   export function focusVehicle(vehicle) {
-    moveToVehicle(vehicle, 16);
+    if (!vehicle) return;
+    const transition = transitions.get(vehicle.id);
+    moveToVehicle(transition ? { ...vehicle, ...positionAt(transition, performance.now()) } : vehicle, 16);
   }
 
   export function followVehicle(vehicle) {
@@ -156,13 +153,15 @@
     const camera = {
       center: [vehicle.lon, vehicle.lat],
       offset: mapContainer.clientWidth < 720 ? [0, -mapContainer.clientHeight * 0.25] : [0, 0],
-      duration: reducedMotion ? 0 : 700,
+      duration: reducedMotion ? 0 : zoom === null ? motionDuration : 700,
     };
     if (zoom !== null) camera.zoom = zoom;
+    else camera.easing = (progress) => progress;
     map.easeTo(camera);
   }
 
   export function clearPreview() {
+    previewedVehicleId = null;
     popup?.remove();
   }
 
@@ -196,6 +195,7 @@
   function previewVehicle(id) {
     const vehicle = vehicles.find((item) => item.id === id);
     if (!vehicle || !mapReady) return;
+    previewedVehicleId = id;
     const content = document.createElement("div");
     const title = document.createElement("strong");
     title.textContent = vehicle.label;
@@ -212,7 +212,14 @@
     const type = document.createElement("p");
     type.textContent = `${sourceName(vehicle.source)} · ${kindLabel(vehicle)}`;
     content.append(type);
-    if (vehicle.observedAt) {
+    if (vehicle.source === "ttc") {
+      const report = ttcReport(vehicle, now);
+      for (const text of [report.movement, report.stop, report.observation, report.notice].filter(Boolean)) {
+        const line = document.createElement("p");
+        line.textContent = text;
+        content.append(line);
+      }
+    } else if (vehicle.observedAt) {
       const age = document.createElement("p");
       age.textContent = observationLabel(vehicle, now);
       content.append(age);
@@ -220,12 +227,83 @@
     popup.setLngLat([vehicle.lon, vehicle.lat]).setDOMContent(content).addTo(map);
   }
 
+  function previewStation(station) {
+    if (!mapReady) return;
+    previewedVehicleId = null;
+    const content = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = station.name;
+    const availability = document.createElement("p");
+    availability.textContent = `${station.bikes} bikes · ${station.docks} docks`;
+    const status = document.createElement("p");
+    status.textContent = `${station.renting === false ? "Not renting" : station.renting === true ? "Renting" : "Rental status unavailable"} · ${station.returning === false ? "Not accepting returns" : station.returning === true ? "Accepting returns" : "Return status unavailable"}`;
+    content.append(title, availability, status);
+    if (station.reportedAt) {
+      const observed = document.createElement("p");
+      observed.textContent = `Reported ${new Date(station.reportedAt).toLocaleString()}`;
+      content.append(observed);
+    }
+    popup.setLngLat([station.lon, station.lat]).setDOMContent(content).addTo(map);
+  }
+
+  $effect(() => {
+    if (!trailReady) return;
+    map.getSource("gta-bikes").setData({
+      type: "FeatureCollection",
+      features: (bikesEnabled ? stations : []).map((station) => ({
+        type: "Feature", properties: { id: station.id },
+        geometry: { type: "Point", coordinates: [station.lon, station.lat] },
+      })),
+    });
+  });
+
   $effect(() => {
     if (!mapReady) return;
+    const items = vehicles;
+    const selected = selectedId;
+    const selectedVehicle = items.find((vehicle) => vehicle.id === selected);
+    if (trailReady && selectedVehicle) {
+      const colorVariable = vehicleColor(selectedVehicle).slice(4, -1);
+      const color = getComputedStyle(document.documentElement).getPropertyValue(colorVariable).trim();
+      map.setPaintProperty("gta-trail", "line-color", color);
+    }
+    const frameTime = performance.now();
+    trails = updateTrails(trails, items.map((vehicle) => {
+      const transition = transitions.get(vehicle.id);
+      return transition ? { ...vehicle, ...positionAt(transition, frameTime) } : vehicle;
+    }), Date.now());
+    transitions = updateTransitions(transitions, items, frameTime, reducedMotion);
+    cancelAnimationFrame(animationFrame);
+    function renderFrame(time) {
+      const displayed = animatedVehicles(items, transitions, time);
+      if (trailReady) {
+        const vehicle = displayed.find((item) => item.id === selected);
+        map.getSource("gta-trail").setData(displayedTrailFeatures(trails.get(selected)?.points ?? [], vehicle, Date.now()));
+      }
+      if (graphicsReady) {
+        setGraphicsData(displayed, selected, untrack(() => now));
+      } else {
+        for (const vehicle of displayed) {
+          markers.get(vehicle.id)?.setLngLat([vehicle.lon, vehicle.lat]);
+        }
+      }
+      if ([...transitions.values()].some((transition) => time < transition.started + motionDuration)) {
+        animationFrame = requestAnimationFrame(tickFrame);
+      }
+    }
+    function tickFrame(time) {
+      if (time - lastFrame < 67) {
+        animationFrame = requestAnimationFrame(tickFrame);
+        return;
+      }
+      lastFrame = time;
+      renderFrame(time);
+    }
+    const displayed = animatedVehicles(items, transitions, frameTime);
     if (graphicsReady) {
       for (const marker of markers.values()) marker.remove();
       markers.clear();
-      setGraphicsData(vehicles, selectedId, untrack(() => now));
+      renderFrame(frameTime);
       return;
     }
     const visibleIds = new Set(vehicles.map((vehicle) => vehicle.id));
@@ -236,7 +314,7 @@
         popup.remove();
       }
     }
-    for (const vehicle of vehicles) {
+    for (const vehicle of displayed) {
       let marker = markers.get(vehicle.id);
       if (!marker) {
         const button = document.createElement("button");
@@ -279,14 +357,20 @@
         `rotate(${vehicle.kind !== "plane" || vehicle.trackDeg == null ? 0 : vehicle.trackDeg - mapBearing}deg)`;
       marker.getElement().classList.toggle("unknown-transit", vehicle.kind === "transit");
     }
+    renderFrame(frameTime);
   });
 
   $effect(() => {
     const clock = now;
+    if (previewedVehicleId && popup?.isOpen()) {
+      const vehicle = vehicles.find((item) => item.id === previewedVehicleId);
+      if (!vehicle) clearPreview();
+      else if (vehicle.source === "ttc") untrack(() => previewVehicle(vehicle.id));
+    }
     if (graphicsReady) {
       const currentStale = staleIds(vehicles, clock);
       if (currentStale.size !== lastStaleIds.size || [...currentStale].some((id) => !lastStaleIds.has(id))) {
-        setGraphicsData(vehicles, selectedId, clock);
+        setGraphicsData(animatedVehicles(vehicles, transitions, performance.now()), selectedId, clock);
       }
       return;
     }
@@ -314,10 +398,49 @@
       map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-right");
       map.addControl(new maplibregl.AttributionControl({
         compact: true,
-        customAttribution: `Data: <a href="https://adsb.lol/" target="_blank" rel="noopener noreferrer">adsb.lol</a> · <a href="https://open.toronto.ca/dataset/ttc-bustime-real-time-next-vehicle-arrival-nvas/" target="_blank" rel="noopener noreferrer">TTC / Toronto Open Data</a> · <a href="https://www.mississauga.ca/miway-transit/developer-download/" target="_blank" rel="noopener noreferrer">MiWay / City of Mississauga</a> · Icons: <a href="https://phosphoricons.com/" target="_blank" rel="noopener noreferrer">Phosphor (MIT)</a>`,
+        customAttribution: `Data: <a href="https://adsb.lol/" target="_blank" rel="noopener noreferrer">adsb.lol</a> · <a href="https://open.toronto.ca/dataset/ttc-bustime-real-time-next-vehicle-arrival-nvas/" target="_blank" rel="noopener noreferrer">TTC / Toronto Open Data</a> · <a href="https://www.mississauga.ca/miway-transit/developer-download/" target="_blank" rel="noopener noreferrer">MiWay / City of Mississauga</a> · <a href="https://bikesharetoronto.com/" target="_blank" rel="noopener noreferrer">Bike Share Toronto</a> · Weather: <a href="https://eccc-msc.github.io/open-data/licence/readme_en/" target="_blank" rel="noopener noreferrer">Environment and Climate Change Canada</a> · Icons: <a href="https://phosphoricons.com/" target="_blank" rel="noopener noreferrer">Phosphor (MIT)</a>`,
       }), "bottom-right");
       popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, focusAfterOpen: false });
-      map.once("style.load", initializeGraphics);
+      map.once("style.load", () => {
+        map.addSource("gta-trail", { type: "geojson", data: trailFeatures([]) });
+        map.addLayer({ id: "gta-trail", type: "line", source: "gta-trail", paint: { "line-color": "#167f83", "line-width": 3, "line-opacity": 0.8 } });
+        map.addSource("gta-bikes", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        map.addLayer({ id: "gta-bike-stations", type: "circle", source: "gta-bikes", paint: { "circle-radius": 5, "circle-color": "#128571", "circle-stroke-width": 1.5, "circle-stroke-color": "#ffffff" } });
+        trailReady = true;
+        initializeGraphics();
+      });
+      function featureAt(point) {
+        const layers = ["gta-bike-stations", planeWithoutTrackLayerId, planeLayerId, transitLayerId].filter((layer) => map.getLayer(layer));
+        return layers.length ? map.queryRenderedFeatures(point, { layers })[0] : null;
+      }
+      map.on("mousemove", (event) => {
+        const feature = featureAt(event.point);
+        const stationID = feature?.layer.id === "gta-bike-stations" ? feature.properties.id : null;
+        const vehicleID = feature && !stationID ? feature.properties.id : null;
+        if (stationID === hoveredStationId && vehicleID === hoveredId) return;
+        hoveredStationId = stationID;
+        hoveredId = vehicleID;
+        map.getCanvas().style.cursor = feature ? "pointer" : "";
+        if (stationID) {
+          const station = stations.find((item) => item.id === stationID);
+          if (station) previewStation(station);
+        } else if (vehicleID) previewVehicle(vehicleID);
+        else clearPreview();
+      });
+      map.on("mouseout", () => {
+        hoveredStationId = null;
+        hoveredId = null;
+        map.getCanvas().style.cursor = "";
+        clearPreview();
+      });
+      map.on("click", (event) => {
+        const feature = featureAt(event.point);
+        if (!feature) return;
+        if (feature.layer.id === "gta-bike-stations") {
+          const station = stations.find((item) => item.id === feature.properties.id);
+          if (station) onStationSelect(station);
+        } else onSelect(feature.properties.id);
+      });
       map.once("load", () => {
         mapLoaded = true;
         basemapLoaded = true;
@@ -338,6 +461,7 @@
     }
     return () => {
       disposed = true;
+      cancelAnimationFrame(animationFrame);
       mapReady = false;
       motionPreference.removeEventListener("change", updateMotion);
       popup?.remove();
@@ -350,7 +474,8 @@
 
 <div class="map" bind:this={mapContainer} role="region" aria-label="Live vehicle map" style:--zoom-in-icon={`url("${imageIcons.zoomIn}")`} style:--zoom-out-icon={`url("${imageIcons.zoomOut}")`}></div>
 <div class="map-toolbar">
-  <button disabled={!mapReady} aria-label="Center on Pearson" title="Center on Pearson" onclick={() => map.easeTo({ center: [-79.6248, 43.6777], zoom: 11, duration: reducedMotion ? 0 : 700 })}><Icon name="locate" /></button>
+  <button disabled={!mapReady} aria-label="Center on Pearson airport" title="Center on Pearson airport" onclick={() => focusAirport([-79.6248, 43.6777])}>YYZ</button>
+  <button disabled={!mapReady} aria-label="Center on Billy Bishop airport" title="Center on Billy Bishop airport" onclick={() => focusAirport([-79.3962, 43.6275])}>YTZ</button>
   <button disabled={!mapReady || vehicles.length === 0} aria-label="Fit vehicles" title="Fit all filtered vehicles" onclick={fitVehicles}><Icon name="expand" /></button>
 </div>
 {#if mapError}

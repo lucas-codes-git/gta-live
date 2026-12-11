@@ -71,6 +71,7 @@ func nextDelay(interval, previous time.Duration, err error) time.Duration {
 	if err == nil {
 		return interval
 	}
+
 	limit := max(interval, time.Minute)
 	delay := limit
 	if previous < limit/2 {
@@ -84,4 +85,9 @@ func nextDelay(interval, previous time.Duration, err error) time.Duration {
 		delay = max(delay, responseError.RetryAfter)
 	}
 	return delay
+}
+
+// RetryDelay applies the shared polling and Retry-After policy to other feeds.
+func RetryDelay(interval, previous time.Duration, err error) time.Duration {
+	return nextDelay(interval, previous, err)
 }

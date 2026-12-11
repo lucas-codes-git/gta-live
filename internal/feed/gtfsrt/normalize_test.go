@@ -72,6 +72,7 @@ func TestNormalizeUnitsValidityAndDuplicates(t *testing.T) {
 	if len(vehicles) != 2 || stats.Skipped != 5 || stats.InvalidFields != 3 {
 		t.Fatalf("vehicles = %+v, stats = %+v", vehicles, stats)
 	}
+
 	bus := vehicles[0]
 	if bus.SpeedKmh == nil || *bus.SpeedKmh != 0 || bus.TrackDeg == nil || *bus.TrackDeg != 0 || bus.ObservedAt.Unix() != 1796841855 {
 		t.Fatalf("zero values or latest observation were lost: %+v", bus)
@@ -82,5 +83,32 @@ func TestNormalizeUnitsValidityAndDuplicates(t *testing.T) {
 	}
 	if vehicles[1].SpeedKmh != nil || vehicles[1].TrackDeg != nil || vehicles[1].ObservedAt != nil {
 		t.Fatal("invalid optional fields must not enter the API")
+	}
+}
+
+func TestNormalizeReportedStopStatus(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		status   *gtfs.VehiclePosition_VehicleStopStatus
+		sequence *uint32
+		want     string
+		invalid  int
+	}{
+		{"approaching", gtfs.VehiclePosition_INCOMING_AT.Enum(), proto.Uint32(1), "incoming_at", 0},
+		{"at stop", gtfs.VehiclePosition_STOPPED_AT.Enum(), proto.Uint32(1), "stopped_at", 0},
+		{"en route", gtfs.VehiclePosition_IN_TRANSIT_TO.Enum(), proto.Uint32(1), "in_transit_to", 0},
+		{"missing status is not defaulted", nil, proto.Uint32(1), "", 0},
+		{"missing sequence makes status unusable", gtfs.VehiclePosition_STOPPED_AT.Enum(), nil, "", 0},
+		{"unknown status", gtfs.VehiclePosition_VehicleStopStatus(99).Enum(), proto.Uint32(1), "", 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			entity := vehicleEntity("3640", "", "")
+			entity.Vehicle.CurrentStatus = tt.status
+			entity.Vehicle.CurrentStopSequence = tt.sequence
+			vehicles, stats := Normalize(&gtfs.FeedMessage{Entity: []*gtfs.FeedEntity{entity}}, nil, "ttc", "TTC")
+			if len(vehicles) != 1 || vehicles[0].StopStatus != tt.want || stats.InvalidFields != tt.invalid || stats.Skipped != 0 {
+				t.Fatalf("vehicles = %+v, stats = %+v", vehicles, stats)
+			}
+		})
 	}
 }

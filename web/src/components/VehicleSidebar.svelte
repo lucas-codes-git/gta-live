@@ -2,14 +2,16 @@
   import Icon from "../Icon.svelte";
   import LayerControls from "./LayerControls.svelte";
   import FeedStatus from "./FeedStatus.svelte";
+  import Supplemental from "./Supplemental.svelte";
   import { vehicleColor } from "../layers.js";
   import { kindLabel, vehicleIcon, sourceName, isStale } from "../vehicles.js";
 
   let {
     query = $bindable(""), collapsed, searching, listedVehicles, selectedId, mapReady,
     enabledSources, enabledTtcKinds, loading, requestError, sourceStatuses,
-    vehicleCount, visibleCount, now, lastReceived, responseAge, nextBrowserRefresh,
+    vehicleCount, visibleCount, now, lastReceived, responseAge, liveConnected,
     inViewCount, onToggleLayer, onToggleTtcKind, onSelect, onFit,
+    viewport, bikesEnabled, onToggleBikes, onStations, onStationSelect, onWeather,
   } = $props();
   let searchInput;
 
@@ -27,6 +29,7 @@
   </label>
 
   <LayerControls {enabledSources} {enabledTtcKinds} {mapReady} {inViewCount} {onToggleLayer} {onToggleTtcKind} />
+  <Supplemental {query} {viewport} {mapReady} {bikesEnabled} {onToggleBikes} {onStations} {onStationSelect} {onWeather} />
 
   {#if requestError}
     <div class="request-warning" role="alert">
@@ -67,5 +70,5 @@
       {/if}
     </div>
   </section>
-  <FeedStatus {requestError} {loading} {lastReceived} {responseAge} {nextBrowserRefresh} {now} {sourceStatuses} />
+  <FeedStatus {requestError} {loading} {lastReceived} {responseAge} {now} {sourceStatuses} {liveConnected} />
 </aside>

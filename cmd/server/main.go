@@ -17,6 +17,7 @@ import (
 	"github.com/lucas-codes-git/gta-live/internal/feed"
 	"github.com/lucas-codes-git/gta-live/internal/feed/adsb"
 	"github.com/lucas-codes-git/gta-live/internal/feed/miway"
+	"github.com/lucas-codes-git/gta-live/internal/feed/places"
 	"github.com/lucas-codes-git/gta-live/internal/feed/ttc"
 	"github.com/lucas-codes-git/gta-live/internal/model"
 	"github.com/lucas-codes-git/gta-live/internal/state"
@@ -42,6 +43,8 @@ func run(logger *slog.Logger) (runErr error) {
 
 	client := adsb.AdsbClient()
 	var store state.Store
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
 
 	mux := http.NewServeMux()
 	server := &http.Server{
@@ -54,14 +57,16 @@ func run(logger *slog.Logger) (runErr error) {
 	}
 	mux.HandleFunc("GET /api/vehicles", api.VehiclesHandler(&store, logger))
 	mux.HandleFunc("GET /api/sources", api.SourcesHandler(&store, logger))
+	mux.HandleFunc("GET /api/live", api.LiveHandler(ctx, &store, logger))
+	bikes := places.NewSource[[]places.Station]("bikes")
+	weather := places.NewSource[[]places.Weather]("weather")
+	mux.HandleFunc("GET /api/bikes", bikes.Handler)
+	mux.HandleFunc("GET /api/weather", weather.Handler)
 	frontend, err := web.Handler()
 	if err != nil {
 		return fmt.Errorf("loading frontend: %w", err)
 	}
 	mux.Handle("GET /", frontend)
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
 
 	// Buffered so the server can report its result while polling is in progress.
 	serverErrors := make(chan error, 1)
@@ -93,7 +98,7 @@ func run(logger *slog.Logger) (runErr error) {
 	start := func(source string, interval time.Duration, fetch feed.FetchFunc) {
 		workers.Go(func() { feed.Poll(ctx, source, interval, fetch, &store, logger) })
 	}
-	start("adsb", 20*time.Second, func(ctx context.Context) ([]model.Vehicle, string, error) {
+	start("adsb", 7*time.Second, func(ctx context.Context) ([]model.Vehicle, string, error) {
 		data, err := client.Fetch(ctx)
 		if err != nil {
 			return nil, "", err
@@ -111,8 +116,19 @@ func run(logger *slog.Logger) (runErr error) {
 		}
 		return vehicles, warning, nil
 	})
-	start("ttc", 20*time.Second, ttc.NewSource().Fetch)
-	start("miway", 20*time.Second, miway.NewSource().Fetch)
+	start("ttc", 7*time.Second, ttc.NewSource().Fetch)
+	start("miway", 7*time.Second, miway.NewSource().Fetch)
+	supplementalClient := &http.Client{Timeout: 10 * time.Second}
+	workers.Go(func() {
+		bikes.Poll(ctx, "bikes", time.Minute, func(ctx context.Context) ([]places.Station, string, error) {
+			return places.FetchBikes(ctx, supplementalClient, places.BikeInformationURL, places.BikeStatusURL)
+		}, logger)
+	})
+	workers.Go(func() {
+		weather.Poll(ctx, "weather", 10*time.Minute, func(ctx context.Context) ([]places.Weather, string, error) {
+			return places.FetchWeather(ctx, supplementalClient, []string{places.WeatherTorontoURL, places.WeatherIslandURL})
+		}, logger)
+	})
 
 	select {
 	case err := <-serverErrors:

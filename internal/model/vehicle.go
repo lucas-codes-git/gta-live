@@ -17,6 +17,7 @@ type Vehicle struct {
 	RouteID        string     `json:"routeId,omitempty"`
 	RouteName      string     `json:"routeName,omitempty"`
 	Destination    string     `json:"destination,omitempty"`
+	StopStatus     string     `json:"stopStatus,omitempty"`
 	ObservedAt     *time.Time `json:"observedAt,omitempty"`
 }
 

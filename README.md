@@ -52,13 +52,20 @@ The connected feeds need no API keys. Internet access is required for live data,
 - Independent aircraft, TTC, and MiWay layers with viewport counts and TTC subtype filters.
 - Search by callsign, identifier, route, or destination across enabled layers.
 - Hover previews and selectable details with speed, scheduled transit headsigns, aircraft altitude, and observation age where available.
+- TTC previews and details distinguish last-reported movement and transit-stop status from current movement. Observation age is prominent; reports older than two minutes explicitly await a newer observation. Zero speed does not identify a red light or other stop reason.
 - MapLibre renders individual vehicle icons using WebGL for better performance at wide zoom levels. Use the vehicle list or search for keyboard selection.
+- WebSocket notifications deliver new snapshots promptly; map symbols animate between reported positions without predicting future movement.
+- A selected vehicle shows a short trail matching its icon colour and ending at its displayed position, never ahead of the icon; straight segments are not an exact route.
+- Optional Bike Share Toronto stations show available bikes and docks, and current weather observations are shown for Pearson and Billy Bishop.
+- Quick map controls center on Pearson (YYZ) and Billy Bishop (YTZ).
 - Selecting a vehicle zooms to approximately a 50 m map scale.
-- Follow a selected vehicle with smooth position updates; the followed vehicle is restored after a browser refresh.
+- Follow a selected vehicle with smooth position updates; minimize its details without stopping follow. The followed vehicle is restored after a browser refresh.
 - Per-source health and refresh countdowns, automatic retries, and retained last-good positions on failure.
 - Responsive layout, keyboard access, and reduced-motion support. Command/Ctrl+K focuses search; Escape closes details.
 
-Normal backend polling is every 20 seconds for aircraft and each transit source, after request completion. Failed requests use exponential backoff up to 60 seconds. HTTP 429 (rate limiting) waits at least 60 seconds; longer `Retry-After` instructions take precedence over that cap. This reduces request pressure but cannot guarantee that public feeds never rate-limit us. The browser checks the backend every 5 seconds without making extra upstream requests. Checks may return unchanged observations; known positions older than two minutes fade.
+Normal backend polling is every 7 seconds for aircraft and each transit source, after request completion. This interval is a trial; provider rate limits and update cadences are not confirmed. Bike stations are polled every minute and weather every ten minutes. Failed requests use exponential backoff up to 60 seconds or the normal interval, whichever is longer. HTTP 429 (rate limiting) waits at least 60 seconds; longer `Retry-After` instructions take precedence over that cap. This reduces request pressure but cannot guarantee that public feeds never rate-limit us. The server notifies browsers immediately after a successful vehicle refresh; browsers also check every 5 seconds as a fallback without making extra upstream requests. Bike and weather snapshots are checked every 30 seconds. WebSockets do not increase provider update frequency, and a refresh can contain unchanged positions. Map symbols interpolate between received positions for eight seconds; those intermediate positions are visual estimates, not new observations. The shorter polling delay may reduce animation pauses, but request time, unchanged positions and backoff can still cause stops. Known positions older than two minutes fade.
+
+Trails are kept only in the browser, for up to 15 minutes and 120 distinct displayed positions per visible vehicle. They start collecting when the map opens, disappear when it reloads or a vehicle is hidden, and extend only to the current animated icon. They include interpolated visual estimates and do not represent a complete or confirmed route.
 
 ## Development
 
@@ -107,7 +114,7 @@ For native runs, start the backend from a writable working directory. Transit sc
 - Transit modes and destinations come from the scheduled route/trip, not confirmed physical vehicle types or live destination changes.
 - Aircraft destinations are unavailable. Altitude is labelled barometric or geometric, not height above ground; explicit ground reports remain distinct from zero altitude.
 - Feed observations can be delayed, missing, or unchanged. Retained positions are not proof that a vehicle is still there.
-- No WebSockets, position history, interpolation, arrivals, route geometry, replay, or alerts.
+- No persistent position history, arrivals, route geometry, replay, or alerts.
 
 ## Documentation
 
@@ -117,7 +124,7 @@ For native runs, start the backend from a writable working directory. Transit sc
 
 ## Attribution
 
-Data: [adsb.lol](https://adsb.lol/), [TTC / Toronto Open Data](https://open.toronto.ca/dataset/ttc-bustime-real-time-next-vehicle-arrival-nvas/), and [MiWay / City of Mississauga](https://www.mississauga.ca/miway-transit/developer-download/).
+Data: [adsb.lol](https://adsb.lol/), [TTC / Toronto Open Data](https://open.toronto.ca/dataset/ttc-bustime-real-time-next-vehicle-arrival-nvas/), [MiWay / City of Mississauga](https://www.mississauga.ca/miway-transit/developer-download/), [Bike Share Toronto](https://bikesharetoronto.com/), and [Environment and Climate Change Canada](https://eccc-msc.github.io/open-data/licence/readme_en/).
 
 Basemap: [OpenFreeMap](https://openfreemap.org/), OpenMapTiles, and OpenStreetMap contributors. Map and feed attribution links are also displayed in the application. Refer to each provider's terms before redistributing its data.
 
