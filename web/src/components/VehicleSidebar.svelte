@@ -58,8 +58,7 @@
         </button>
       {:else}
         <div class="empty-state">
-          <Icon name="plane" size={25} />
-          <p>{loading ? "Looking for vehicles…" : !enabledSources.some((source) => source !== "ttc" || enabledTtcKinds.length > 0) ? "All vehicle types are hidden. Enable a layer or TTC type above." : searching ? "No matching vehicles. Try another route, callsign or identifier." : requestError && vehicleCount === 0 ? "Waiting for a successful update." : vehicleCount === 0 ? "No vehicles received yet. Checking again shortly." : "No vehicles in this view. Pan or zoom out to explore."}</p>
+          <p>{loading ? "Looking for vehicles…" : !enabledSources.some((source) => source !== "ttc" || enabledTtcKinds.length > 0) ? "All vehicle types are hidden. Enable or type one above" : searching ? "No matching vehicles. Try another route, callsign or identifier." : requestError && vehicleCount === 0 ? "Waiting for a successful update." : vehicleCount === 0 ? "No vehicles received yet. Checking again shortly." : "No vehicles in this view. Pan or zoom out to explore."}</p>
           {#if mapReady && visibleCount > 0}
             <button onclick={onFit}>Find vehicles on map</button>
           {/if}
