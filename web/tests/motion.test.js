@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { animatedVehicles, motionDuration, updateTransitions } from "./motion.js";
+import { animatedVehicles, motionDuration, updateTransitions } from "../src/lib/motion.js";
 
 test("positions animate between observations, without restarting on identical updates", () => {
   const first = [{ id: "plane", lat: 10, lon: 20 }];

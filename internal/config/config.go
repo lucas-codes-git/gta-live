@@ -1,7 +1,5 @@
 package config
 
-// Load envs once in here, add to Config struct
-
 import (
 	"fmt"
 	"os"

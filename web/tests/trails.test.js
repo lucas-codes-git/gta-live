@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { displayedTrailFeatures, trailFeatures, updateTrails } from "./trails.js";
-import { animatedVehicles, positionAt, updateTransitions } from "./motion.js";
+import { displayedTrailFeatures, trailFeatures, updateTrails } from "../src/lib/trails.js";
+import { animatedVehicles, positionAt, updateTransitions } from "../src/lib/motion.js";
 
 test("trails retain distinct displayed positions for at most 15 minutes", () => {
   const vehicle = { id: "plane", lat: 1, lon: 2 };

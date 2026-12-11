@@ -1,4 +1,4 @@
-# Only send application build inputs, never local data or credentials.
+# Build inputs only; local data and credentials stay out.
 **
 !go.mod
 !go.sum

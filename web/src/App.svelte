@@ -1,14 +1,14 @@
 <script>
   import { onMount, tick } from "svelte";
-  import Icon from "./Icon.svelte";
+  import Icon from "./components/Icon.svelte";
   import brandMark from "./images/gta-live-mark.svg?raw";
   import VehicleMap from "./components/VehicleMap.svelte";
   import VehicleSidebar from "./components/VehicleSidebar.svelte";
   import VehicleDetails from "./components/VehicleDetails.svelte";
   import AirportWeather from "./components/AirportWeather.svelte";
-  import { ttcTypes } from "./layers.js";
-  import { isInViewport } from "./viewport.js";
-  import { validVehicle, matchesTtcKind } from "./vehicles.js";
+  import { ttcTypes } from "./lib/layers.js";
+  import { isInViewport } from "./lib/viewport.js";
+  import { validVehicle, matchesTtcKind } from "./lib/vehicles.js";
 
   let vehicles = $state([]);
   let stations = $state([]);
@@ -260,7 +260,7 @@
 
 <div class="app-shell" class:sidebar-collapsed={sidebarCollapsed} class:has-selection={!!selected}>
   <header class="topbar">
-    <a class="brand" href="/" aria-label="GTA Live home">
+    <a class="brand" href="/gta-live" aria-label="GTA Live home">
       <span class="brand-symbol" aria-hidden="true">{@html brandMark}</span>
       <h1>GTA <span class="brand-light">Live</span></h1>
     </a>

@@ -14,7 +14,7 @@ type NormalizationStats struct {
 	InvalidFields int
 }
 
-// Normalize uses schedule metadata when available; unmatched vehicles remain unclassified.
+// Normalize leaves the vehicle type unknown when schedule metadata is missing.
 func Normalize(feed *gtfs.FeedMessage, schedule *Schedule, source, name string) ([]model.Vehicle, NormalizationStats) {
 	vehicles := make([]model.Vehicle, 0, len(feed.GetEntity()))
 	indices := make(map[string]int)

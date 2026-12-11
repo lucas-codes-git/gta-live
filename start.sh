@@ -23,4 +23,4 @@ fi
 
 docker compose up --build --detach --wait --wait-timeout 120
 address=$(docker compose port app 8080)
-printf '\nGTA Live: http://%s\nLogs: docker compose logs -f app\nStop: docker compose down\n' "$address"
+printf '\nGTA Live: http://%s/gta-live\nLogs: docker compose logs -f app\nStop: docker compose down\n' "$address"

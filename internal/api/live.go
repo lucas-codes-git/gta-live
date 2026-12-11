@@ -10,7 +10,7 @@ import (
 	"github.com/lucas-codes-git/gta-live/internal/state"
 )
 
-// LiveHandler notifies clients when a vehicle snapshot changes.
+// LiveHandler sends update notifications, not vehicle payloads.
 func LiveHandler(ctx context.Context, store *state.Store, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		conn, err := websocket.Accept(w, r, nil)

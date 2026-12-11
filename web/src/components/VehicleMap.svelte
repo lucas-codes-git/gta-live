@@ -2,13 +2,13 @@
   import { onMount, untrack } from "svelte";
   import * as maplibregl from "maplibre-gl";
   import mapWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-  import Icon from "../Icon.svelte";
-  import { icons, imageIcons } from "../icons.js";
-  import { vehicleColor } from "../layers.js";
-  import { vehicleFeatures } from "../map-features.js";
-  import { animatedVehicles, motionDuration, positionAt, updateTransitions } from "../motion.js";
-  import { displayedTrailFeatures, trailFeatures, updateTrails } from "../trails.js";
-  import { kindLabel, vehicleIcon, sourceName, isStale, altitudeLabel, speedLabel, observationLabel, ttcReport } from "../vehicles.js";
+  import Icon from "./Icon.svelte";
+  import { imageIcons } from "../lib/icons.js";
+  import { vehicleColor } from "../lib/layers.js";
+  import { vehicleFeatures } from "../lib/map-features.js";
+  import { animatedVehicles, motionDuration, positionAt, updateTransitions } from "../lib/motion.js";
+  import { displayedTrailFeatures, trailFeatures, updateTrails } from "../lib/trails.js";
+  import { kindLabel, vehicleIcon, sourceName, isStale, altitudeLabel, speedLabel, observationLabel, ttcReport } from "../lib/vehicles.js";
 
   let { vehicles, selectedId, stations, bikesEnabled, now, sidebarCollapsed, onSelect, onStationSelect, onAirportSelect, mapReady = $bindable(false), viewport = $bindable(null) } = $props();
   let mapContainer;
@@ -337,18 +337,10 @@
       const iconName = vehicleIcon(vehicle);
       let icon = marker.getElement().firstElementChild;
       if (icon?.dataset.icon !== iconName) {
-        if (imageIcons[iconName]) {
-          icon = document.createElement("span");
-          icon.className = "image-icon";
-          icon.style.maskImage = `url("${imageIcons[iconName]}")`;
-          icon.style.webkitMaskImage = `url("${imageIcons[iconName]}")`;
-        } else {
-          icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-          icon.setAttribute("viewBox", "0 0 24 24");
-          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-          path.setAttribute("d", icons[iconName]);
-          icon.append(path);
-        }
+        icon = document.createElement("span");
+        icon.className = "image-icon";
+        icon.style.maskImage = `url("${imageIcons[iconName]}")`;
+        icon.style.webkitMaskImage = `url("${imageIcons[iconName]}")`;
         icon.dataset.icon = iconName;
         icon.setAttribute("aria-hidden", "true");
         marker.getElement().replaceChildren(icon);

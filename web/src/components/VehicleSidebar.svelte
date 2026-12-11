@@ -1,10 +1,10 @@
 <script>
-  import Icon from "../Icon.svelte";
+  import Icon from "./Icon.svelte";
   import LayerControls from "./LayerControls.svelte";
   import FeedStatus from "./FeedStatus.svelte";
   import Supplemental from "./Supplemental.svelte";
-  import { vehicleColor } from "../layers.js";
-  import { kindLabel, vehicleIcon, sourceName, isStale } from "../vehicles.js";
+  import { vehicleColor } from "../lib/layers.js";
+  import { kindLabel, vehicleIcon, sourceName, isStale } from "../lib/vehicles.js";
 
   let {
     query = $bindable(""), collapsed, searching, listedVehicles, selectedId, mapReady,

@@ -1,5 +1,5 @@
 <script>
-  import { nextCheckLabel, sourceName } from "../vehicles.js";
+  import { nextCheckLabel, sourceName } from "../lib/vehicles.js";
 
   let { requestError, loading, responseAge, now, sourceStatuses, liveConnected } = $props();
 

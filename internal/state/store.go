@@ -9,7 +9,7 @@ import (
 	"github.com/lucas-codes-git/gta-live/internal/model"
 )
 
-// Store holds the latest vehicles. Pointer fields in vehicles must remain immutable.
+// Store keeps the latest snapshots; published pointer fields must stay immutable.
 type Store struct {
 	mu          sync.RWMutex
 	vehicles    []model.Vehicle
@@ -17,7 +17,7 @@ type Store struct {
 	subscribers map[chan struct{}]struct{}
 }
 
-// ReplaceSource replaces only this source's vehicles, preserving the other feeds.
+// ReplaceSource leaves the other sources untouched.
 func (s *Store) ReplaceSource(source string, vehicles []model.Vehicle) error {
 	if source == "" {
 		return fmt.Errorf("replacing vehicles: source is empty")
@@ -41,7 +41,7 @@ func (s *Store) ReplaceSource(source string, vehicles []model.Vehicle) error {
 	return nil
 }
 
-// Subscribe reports vehicle changes without blocking feed updates.
+// Subscribe coalesces updates so slow clients cannot block pollers.
 func (s *Store) Subscribe() (<-chan struct{}, func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -86,7 +86,6 @@ func (s *Store) SourceStatuses() []model.SourceStatus {
 	return statuses
 }
 
-// Replace replaces the current vehicles with a copy of the supplied slice.
 func (s *Store) Replace(vehicles []model.Vehicle) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -95,7 +94,7 @@ func (s *Store) Replace(vehicles []model.Vehicle) {
 	s.notify()
 }
 
-// Snapshot returns a copy of the current vehicle slice.
+// Snapshot copies the slice, not the vehicles' pointer fields.
 func (s *Store) Snapshot() []model.Vehicle {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

@@ -1,12 +1,3 @@
-/*
-source.go coordinates one GTFS-Realtime fetch for the shared poller.
-It keeps schedule metadata in memory, checks when it needs refreshing, and
-retries metadata problems after five minutes. It fetches live vehicle positions,
-then passes them and the schedule lookups to Normalize to create model.Vehicle
-records. Metadata and validation problems become warnings where possible, so
-usable positions can still load. The poller handles timing and storing results;
-this file does not run its own polling loop.
-*/
 package gtfsrt
 
 import (

@@ -1,10 +1,3 @@
-/*
-schedule.go loads static GTFS route and trip reference data, not live positions.
-It downloads and caches the official GTFS ZIP for 24 hours, parsing routes.txt
-and trips.txt into lookup maps for route names, scheduled vehicle types and
-destination headsigns. Downloads are validated before replacing the disk cache.
-If a refresh fails, a readable older cache can still be used with a warning.
-*/
 package gtfsrt
 
 import (
@@ -39,7 +32,7 @@ type Schedule struct {
 	refreshAt time.Time
 }
 
-// LoadSchedule refreshes the disk cache daily. A stale cache is used only with an explicit warning.
+// LoadSchedule warns when it falls back to an expired cache.
 func (c *Client) LoadSchedule(ctx context.Context, path string) (*Schedule, string, error) {
 	cached, cacheErr := readSchedule(ctx, path)
 	if cacheErr == nil {

@@ -42,7 +42,8 @@ func AdsbClient() *Client {
 }
 
 func (c *Client) Fetch(ctx context.Context) ([]Aircraft, error) {
-	url := "https://api.adsb.lol/v2/point/43.6777/-79.6248/60" // 60 nautical miles from pearson airport (roughly all of the GTA)
+	// The radius is in nautical miles, centered on Pearson.
+	url := "https://api.adsb.lol/v2/point/43.6777/-79.6248/60"
 
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {

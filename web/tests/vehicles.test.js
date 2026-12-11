@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validVehicle, isStale, observationAge, kindLabel, matchesTtcKind, nextCheckLabel, sourceName, vehicleIcon, altitudeLabel, ttcReport } from "./vehicles.js";
-import { vehicleFeatures } from "./map-features.js";
+import { validVehicle, isStale, observationAge, kindLabel, matchesTtcKind, nextCheckLabel, sourceName, vehicleIcon, altitudeLabel, ttcReport } from "../src/lib/vehicles.js";
+import { vehicleFeatures } from "../src/lib/map-features.js";
 
 const vehicle = { id: "ttc:3640", source: "ttc", kind: "bus", label: "52 Lawrence West", lat: 43.68, lon: -79.62, speedKmh: 0, trackDeg: 0 };
 

@@ -1,8 +1,8 @@
 <script>
-  import Icon from "../Icon.svelte";
-  import { vehicleColor } from "../layers.js";
-  import { isInViewport } from "../viewport.js";
-  import { kindLabel, vehicleIcon, sourceName, isStale, altitudeLabel, speedLabel, observationLabel, ttcReport } from "../vehicles.js";
+  import Icon from "./Icon.svelte";
+  import { vehicleColor } from "../lib/layers.js";
+  import { isInViewport } from "../lib/viewport.js";
+  import { kindLabel, vehicleIcon, sourceName, isStale, altitudeLabel, speedLabel, observationLabel, ttcReport } from "../lib/vehicles.js";
 
   let { vehicle, mapReady, viewport, now, responseAge, isFollowing, followError, minimized, onToggleMinimize, onToggleFollow, onClose, onRecenter } = $props();
   const report = $derived(vehicle.source === "ttc" ? ttcReport(vehicle, now) : null);

@@ -1,14 +1,3 @@
-/*
-poll.go runs the shared refresh loop used by aircraft, TTC and MiWay.
-It fetches immediately, then waits between attempts.
-Successful fetches replace only that source's vehicles in the shared store;
-failures keep the last good positions. It also publishes errors, warnings,
-last-success times and next-fetch times, and stops when its context is cancelled.
-The supplied fetch function handles the source-specific work.
-Failures increase the retry delay up to one minute (or the configured interval
-if longer). HTTP 429 waits at least one minute, and a longer Retry-After
-instruction takes precedence over the backoff cap. A successful fetch resets it.
-*/
 package feed
 
 import (
@@ -24,7 +13,7 @@ import (
 
 type FetchFunc func(context.Context) ([]model.Vehicle, string, error)
 
-// Poll fetches immediately and retains the last successful snapshot on failure.
+// Poll keeps the last good snapshot when a fetch fails.
 func Poll(ctx context.Context, source string, interval time.Duration, fetch FetchFunc, store *state.Store, logger *slog.Logger) {
 	status := model.SourceStatus{Source: source}
 	store.SetSourceStatus(status)
@@ -87,7 +76,6 @@ func nextDelay(interval, previous time.Duration, err error) time.Duration {
 	return delay
 }
 
-// RetryDelay applies the shared polling and Retry-After policy to other feeds.
 func RetryDelay(interval, previous time.Duration, err error) time.Duration {
 	return nextDelay(interval, previous, err)
 }

@@ -1,7 +1,7 @@
 <script>
   import { onMount } from "svelte";
-  import Icon from "../Icon.svelte";
-  import { isInViewport } from "../viewport.js";
+  import Icon from "./Icon.svelte";
+  import { isInViewport } from "../lib/viewport.js";
 
   let { query, viewport, mapReady, bikesEnabled, onToggleBikes, onStations, onStationSelect, onWeather } = $props();
   let stations = $state([]);

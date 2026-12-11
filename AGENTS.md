@@ -5,20 +5,28 @@ Read [README](./README.md), [architecture](./docs/ARCHITECTURE.md), and [data so
 ## Project structure
 
 - `cmd/server`: configuration, HTTP server, source wiring, and shutdown.
+- `internal/config`: environment configuration and validation.
 - `internal/feed/adsb`: aircraft JSON client and normalization.
 - `internal/feed/gtfsrt`: shared transit client, schedule cache, normalization, and source coordinator.
 - `internal/feed/ttc` and `internal/feed/miway`: agency-specific configuration.
+- `internal/feed/places`: Bike Share and weather clients, polling, and snapshots.
 - `internal/feed/poll.go`: independent source polling, retries, and health reporting.
 - `internal/model`, `internal/state`, and `internal/api`: shared records, synchronized snapshots, and HTTP handlers.
 - `web/src/App.svelte`: live API polling, filters, selection, and component coordination.
 - `web/src/components`: map lifecycle, sidebar/list, layer controls, source status, and vehicle details.
+- `web/src/lib`: shared JavaScript helpers for vehicles, motion, trails, layers, icons, and viewport bounds.
+- `web/src/images`: SVG icons and branding.
+- `web/tests`: frontend regression tests, run with `npm --prefix web test`.
+- `web/embed.go`: serves the built frontend from the Go binary.
 - `internal/feed/*/testdata`: captured public-feed fixtures used by offline tests.
+- `docs`: architecture and data-source references. Keep setup in the root README and coding-agent instructions in this file.
 
-The application uses HTTP snapshot polling, in-memory vehicle state, and disk schedule caches. Do not assume a router, database, WebSocket service, or history pipeline exists.
+The application uses HTTP snapshots, WebSocket update notifications, in-memory vehicle state, and disk schedule caches. There is no frontend router, database, or persistent history pipeline.
 
 ## Changes
 
 - Keep changes focused and follow existing helpers, naming, formatting, and UI conventions.
+- Keep comments short and sentence-case, using the language's normal syntax. Comment non-obvious behavior, not what the code already says. Preserve licence notices and compiler directives.
 - Prefer standard-library Go and existing dependencies. Keep components and functions focused.
 - Pass `context.Context` through I/O and polling. Every goroutine needs an owner and cancellation path.
 - Wrap errors with context and surface failures through logging and source/UI status. Preserve last-good positions when a source fails.

@@ -68,7 +68,7 @@ func run(logger *slog.Logger) (runErr error) {
 	}
 	mux.Handle("GET /", frontend)
 
-	// Buffered so the server can report its result while polling is in progress.
+	// Buffer the result so shutdown can finish before the error is read.
 	serverErrors := make(chan error, 1)
 	serverDone := make(chan struct{})
 	logger.Info("Starting HTTP server", "address", server.Addr)

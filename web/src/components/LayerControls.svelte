@@ -1,6 +1,6 @@
 <script>
-  import Icon from "../Icon.svelte";
-  import { layers, ttcTypes } from "../layers.js";
+  import Icon from "./Icon.svelte";
+  import { layers, ttcTypes } from "../lib/layers.js";
 
   let { enabledSources, enabledTtcKinds, mapReady, inViewCount, onToggleLayer, onToggleTtcKind } = $props();
 </script>

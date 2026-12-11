@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isInViewport } from "./viewport.js";
+import { isInViewport } from "../src/lib/viewport.js";
 
 test("viewport membership follows pan and zoom bounds, including edges", () => {
   const pearson = { lat: 43.6777, lon: -79.6248 };
